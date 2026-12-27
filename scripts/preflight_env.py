@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from lib_fws import is_fws_task
+from lib_plan import select_tasks
 from lib_tasks import Task, TaskLoader
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -113,14 +114,11 @@ def load_tasks(language: str) -> List[Task]:
 
 
 def filter_suite(tasks: List[Task], suite: str) -> List[Task]:
-    """Mirror benchmark.py --suite: 'all', a category, or comma-separated ids."""
-    if suite in ("all", "automated-only", ""):
-        return tasks
-    wanted = {s.strip() for s in suite.split(",") if s.strip()}
-    by_id = [t for t in tasks if t.task_id in wanted]
-    if by_id:
-        return by_id
-    return [t for t in tasks if t.category in wanted]
+    """Keep the HF preflight and the runner on the same task set."""
+    try:
+        return select_tasks(tasks, suite)
+    except ValueError as exc:
+        raise SystemExit(f"Selection error: {exc}") from exc
 
 
 def ready_task_ids(language: str, suite: str = "all") -> List[str]:

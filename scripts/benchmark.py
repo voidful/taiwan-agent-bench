@@ -48,15 +48,9 @@ from lib_grading import (
     clear_judge_cache,
 )
 from lib_tasks import Task, TaskLoader
+from lib_plan import make_plan, render_plan, select_tasks
 from lib_passk import aggregate_passk, DEFAULT_PASS_THRESHOLD
 
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler("benchmark.log")],
-)
 
 logger = logging.getLogger("benchmark")
 
@@ -192,15 +186,19 @@ def _parse_args() -> argparse.Namespace:
         required=False,
         help="Model identifier (e.g., anthropic/claude-sonnet-4)",
     )
+    parser.add_argument("--plan", action="store_true",
+                        help="List selected tasks and trial counts offline without running agents or uploading")
+    parser.add_argument("--trial-file", type=Path, help="Score a local JSON trial matrix with --plan")
+    parser.add_argument("--json", action="store_true", help="Print the offline --plan as JSON")
     parser.add_argument(
         "--suite",
         default="all",
-        help='Tasks to run: "all", "automated-only", a category name (e.g. "coding"), or comma-separated task IDs',
+        help='Tasks: all, shared, tw-only, automated-only, categories joined by +, or comma-separated task IDs',
     )
     parser.add_argument(
         "--core",
         action="store_true",
-        help="Run only core tasks (~25 representative tasks for quick benchmarking)",
+        help="Run only the core tasks from the manifest",
     )
     parser.add_argument(
         "--output-dir",
@@ -345,6 +343,15 @@ def _parse_args() -> argparse.Namespace:
     )
     args = parser.parse_args()
 
+    if (args.json or args.trial_file) and not args.plan:
+        parser.error("--json and --trial-file require --plan")
+    if args.plan and (args.register or args.upload):
+        parser.error("--plan cannot register or upload")
+    if args.runs < 1:
+        parser.error("--trials must be positive")
+    if not 0 <= args.pass_threshold <= 1:
+        parser.error("--pass-threshold must be in [0,1]")
+
     # Validate --trend-window
     if args.trend_window < 2:
         parser.error("--trend-window must be >= 2")
@@ -359,29 +366,12 @@ def _parse_args() -> argparse.Namespace:
     return args
 
 
-def _select_task_ids(
-    tasks: List[Task],
-    suite: str,
-    category_map: Optional[Dict[str, str]] = None,
-) -> Optional[List[str]]:
-    if suite == "all":
-        return None
-    if suite == "automated-only":
-        return [task.task_id for task in tasks if task.grading_type == "automated"]
-
-    # Check if suite matches a manifest category name
-    if category_map:
-        available_categories = set(category_map.values())
-        # Support "+" syntax for combining categories: "coding+research"
-        requested = [s.strip() for s in suite.split("+")]
-        if all(r in available_categories for r in requested):
-            requested_set = set(requested)
-            return [
-                task.task_id for task in tasks if category_map.get(task.task_id) in requested_set
-            ]
-
-    # Fall back to comma-separated task IDs
-    return [task_id.strip() for task_id in suite.split(",") if task_id.strip()]
+def _selected_tasks(runner, args):
+    loader = runner.task_loader
+    return select_tasks(
+        runner.tasks, args.suite, loader.category_map,
+        core_ids=loader.core_tasks if args.core else None,
+    )
 
 
 def _next_run_id(run_root: Path) -> str:
@@ -786,14 +776,15 @@ def _build_trials_by_task(
 
     trials_by_task: Dict[str, List[Dict[str, Any]]] = {}
     for tid, grade_info in grades_by_task_id.items():
-        run_scores = [run.get("score", 0.0) for run in grade_info.get("runs", [])]
+        run_scores = [run.get("score") for run in grade_info.get("runs", [])]
         task_results = results_by_task.get(tid, [])
         trials: List[Dict[str, Any]] = []
-        for i, score in enumerate(run_scores):
+        for i in range(max(len(run_scores), len(task_results))):
             res = task_results[i] if i < len(task_results) else {}
+            graded = i < len(run_scores) and run_scores[i] is not None
             trials.append({
-                "score": score,
-                "status": res.get("status", "success"),
+                "score": run_scores[i] if graded else 0.0,
+                "status": res.get("status", "missing") if graded else "ungraded",
                 "timed_out": bool(res.get("timed_out", False)),
             })
         trials_by_task[tid] = trials
@@ -826,6 +817,27 @@ def main():
 
     args = _parse_args()
     tasks_dir = _resolve_tasks_dir(args, skill_root)
+
+    if args.plan:
+        # Stay ahead of file logging, cache setup, remote checks and agent setup.
+        runner = BenchmarkRunner(tasks_dir)
+        try:
+            runner.load_tasks()
+            plan = make_plan(
+                _effective_language(args), tasks_dir, runner.tasks, _selected_tasks(runner, args),
+                runner.task_loader.category_map, args.runs, args.pass_threshold, args.trial_file,
+            )
+        except (ValueError, OSError) as exc:
+            sys.exit(f"Plan error: {exc}")
+        print(json.dumps(plan, ensure_ascii=False, indent=2) if args.json else render_plan(plan))
+        return
+
+    # Configure logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler("benchmark.log")],
+    )
 
     logger.info("🦞🦀🦐 claw-eval-zh — OpenClaw Benchmarking (based on PinchBench)")
     logger.info("   Language: %s | Tasks dir: %s", _effective_language(args), tasks_dir)
@@ -894,6 +906,10 @@ def main():
 
     logger.info("📂 Loading tasks from directory...")
     runner.load_tasks()
+    try:
+        tasks_to_run = _selected_tasks(runner, args)
+    except ValueError as exc:
+        sys.exit(f"Selection error: {exc}")
 
     model_slug = slugify_model(args.model)
     run_root = Path("/tmp/pinchbench")
@@ -922,25 +938,9 @@ def main():
     )
     cleanup_agent_sessions(agent_id)
 
-    task_ids = _select_task_ids(runner.tasks, args.suite, runner.task_loader.category_map)
-    
-    # Handle --core flag: use core tasks from manifest
-    if args.core:
-        core_task_ids = runner.task_loader.core_tasks
-        if not core_task_ids:
-            logger.warning("⚠️  No core tasks defined in manifest.yaml, running all tasks")
-        else:
-            task_ids = core_task_ids
-            logger.info(f"🎯 Core mode: running {len(core_task_ids)} representative tasks")
-    
     results = []
     grades_by_task_id = {}
     sanity_task_id = "task_sanity"
-
-    tasks_to_run = runner.tasks
-    if task_ids is not None:
-        tasks_map = {task.task_id: task for task in runner.tasks}
-        tasks_to_run = [tasks_map[tid] for tid in task_ids if tid in tasks_map]
     tasks_by_id = {task.task_id: task for task in tasks_to_run}
 
     # Initialize Axiom logging (silently no-ops if AXIOM_API_TOKEN not set)
@@ -951,7 +951,7 @@ def main():
     )
     axiom.run_start(total_tasks=len(tasks_to_run), suite=args.suite)
 
-    runs_per_task = max(1, args.runs)
+    runs_per_task = args.runs
 
     # Incremental result writer: builds partial result JSON from completed
     # tasks so external tools can poll progress while the benchmark runs.

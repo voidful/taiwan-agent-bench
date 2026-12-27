@@ -56,10 +56,11 @@ python scripts/run_hf_benchmark.py --hf-model my/model --serve endpoint \
 
 ---
 
-## 2. 任務就緒矩陣（143 題）
+## 2. 共用任務就緒矩陣（143 題）
 
 > 原始 147 題中,4 個需要非-HF 基建的任務（3 個 GWS + `task_image_gen`)已自三層
-> （含英文)移除,現為 **143 題**。
+> （含英文)移除，共用 **143 題**。台灣版另有 38 題，預設合計 181 題。
+> 可用 `--suite shared` 只選共用題，或用 `--suite tw-only` 只選台灣專屬題。
 
 裝好 OpenClaw 後,**142/143 題只需要模型**就能跑。唯一需要額外前置的是:
 

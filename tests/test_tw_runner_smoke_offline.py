@@ -18,8 +18,7 @@ class TwRunnerSmokeOffline(unittest.TestCase):
         self.assertEqual(self.out["resolve"]["en"], "tasks")
 
     def test_counts_match(self):
-        self.assertEqual(self.out["counts"]["tw"], self.out["counts"]["en"])
-        self.assertGreaterEqual(self.out["counts"]["tw"], 143)
+        self.assertEqual(self.out["counts"], {"en": 143, "zh": 143, "tw": 181})
 
     def test_manifest_full(self):
         self.assertEqual(self.out["manifest_missing"], [])

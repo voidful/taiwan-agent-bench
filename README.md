@@ -7,11 +7,11 @@
 評分引擎與 fixtures），**任務格式參考 [Claw-Eval](https://github.com/claw-eval/claw-eval)**
 的中文任務風格。完整出處與致謝見 [NOTICE.md](NOTICE.md)。
 
-- **全繁體中文（zh-TW）**：文件與**全部 143 個任務**的 user-facing 內容皆為繁體中文。
+- **全繁體中文（zh-TW）**：台灣版可執行 **181 題**，含 143 道三語系共用題與 38 道台灣專屬題。
 - **三層並存**：英文原版 `tasks/`、繁中直譯版 `tasks_zh/`、**台灣在地版 `tasks_tw/`**，
   可各自重跑、可比較。
-- **可只靠 HuggingFace model id 執行**：已自原始 147 題移除 4 個需要非-HF 基建的任務
-  （3 個 GWS + `task_image_gen`，三層含英文一併移除），現為 **143 題**。
+- **共用題範圍**：已自原始 147 題移除 4 個需要非-HF 基建的任務
+  （3 個 GWS + `task_image_gen`，三層含英文一併移除），三語系共用 **143 題**。
 - `--language en` 為 PinchBench 衍生的英文層（除上述 4 題外與上游一致）。
 - 本專案定位為「**參考 Claw-Eval 風格（Claw-Eval-style）**」，非官方 Claw-Eval runner
   可直接執行（差異見 [docs/claw_eval_zh_schema.md](docs/claw_eval_zh_schema.md) §9）。
@@ -26,6 +26,43 @@
 uv venv && source .venv/bin/activate
 uv pip install pyyaml pytest
 ```
+
+## 先用三題試算一致性
+
+在專案根目錄執行。只需要 Python 3.10+ 與 PyYAML。`--plan` 會讀取本機題庫，
+不啟動 OpenClaw、模型或評分器，也不會寫入執行紀錄或上傳結果。
+
+```bash
+python scripts/benchmark.py --plan --language tw --trials 3 \
+  --suite task_weather,task_subway_navigation,task_ux_interview_thematic_analysis \
+  --trial-file examples/tw_trials.json
+```
+
+[模擬分數](examples/tw_trials.json)中，台北天氣腳本通過 3 次，捷運導航通過
+2 次且最後一次逾時，訪談分析沒有通過。三題共 9 次，按題計算 **pass@3 為
+2/3，pass^3 為 1/3**。這些分數僅示範計算方式。分數達到門檻（預設 0.8）
+且 `status` 為 `success`、`timed_out` 為 `false` 才算通過。
+
+拿掉 `--trial-file` 可單看計畫。加 `--json` 可取得題目、分類和逐次判定。
+自行試算時，每個題目 ID 需有恰好 `--trials` 筆資料，每筆都要有 0 到 1 的
+`score`、字串 `status` 和布林 `timed_out`。重複、缺漏或多出的題目會報錯。
+
+| 台灣版選題方式 | 題數 | 每題 3 次 |
+| --- | ---: | ---: |
+| `--core` | 20 | 60 |
+| `--suite shared`，三語系可對照 | 143 | 429 |
+| `--suite tw-only`，[台灣專屬題](scripts/integrate_benchmark_tw_manifest.py) | 38 | 114 |
+| `--suite all`，台灣版預設 | 181 | 543 |
+
+```bash
+python scripts/benchmark.py --plan --region TW --core --trials 3
+python scripts/benchmark.py --plan --language tw --suite shared --trials 3 --json
+```
+
+`--region TW` 等同 `--language tw`。`--language zh` 會選繁中直譯版。
+`--core` 需單獨使用。表中的數量是規劃值，實跑仍可能遇到環境缺件或提前中止。
+台灣專屬題只有 `tasks_tw/` 的 Markdown 版本。目前 `tasks_claw_eval_tw/`
+的轉換輸出涵蓋 143 道共用題。
 
 ## 三層語言／語系（可各自重跑、可比較）
 
@@ -63,7 +100,7 @@ Phase 3 **不覆蓋** Phase 2；台灣版是獨立第三層。為什麼需要分
 
 ## 用一個 HuggingFace model id 跑（最省事）
 
-只給一個 HF model id,整套 143 題就能跑(需非-HF 基建的 4 題已移除)。
+HF 執行器預設使用台灣版全套 181 題。跨語系比較請加 `--suite shared`。
 細節見 [docs/run_with_huggingface.md](docs/run_with_huggingface.md)。
 
 ```bash
@@ -79,7 +116,7 @@ uv run scripts/preflight_env.py --language tw --suite all
 uv run scripts/run_hf_benchmark.py --hf-model Qwen/Qwen2.5-7B-Instruct --dry-run
 ```
 
-裝好 OpenClaw 後 **142/143 題只需模型**即可跑;唯一需額外前置的是 `task_gh_issue_triage`
+143 道共用題中，安裝 OpenClaw 後有 142 題未宣告額外工具需求。另有 `task_gh_issue_triage`
 (GitHub 任務,用 `fws` 本地 mock + `gh`,**不需真實憑證**,`--auto-install` 會補 fws)。
 preflight 會逐項告訴你補法。
 
@@ -131,7 +168,7 @@ uv run scripts/validate_tw_localization.py
 對齊 Claw-Eval 的 **Pass^3** 哲學：每個任務跑 3 次，**全部通過**才算 pass^3。
 
 ```bash
-uv run scripts/benchmark.py --language zh --trials 3 --pass-threshold 0.8 \
+uv run scripts/benchmark.py --language tw --trials 3 --pass-threshold 0.8 \
     --suite task_sanity --model anthropic/claude-sonnet-4 --no-upload
 ```
 
@@ -193,7 +230,7 @@ uv run scripts/validate_claw_eval_zh_tasks.py
 
 ## 後續人工審查流程
 
-**全部 143 個任務皆已翻成繁體中文**（`translation_status: complete`，0 TODO、
+**共用的 143 個任務皆已翻成繁體中文**（`translation_status: complete`，0 TODO、
 0 簡體殘留）。後續工作是**人工覆核**與微調：
 
 1. 看 `reports/manual_review_required.json`（high：50、medium：88），優先覆核
@@ -221,7 +258,7 @@ pytest -q
 
 ## 已知限制
 
-- **143/143 任務皆完整繁體中文**，但**翻譯由多個平行 subagent 產生**並經 OpenCC 簡體
+- **143/143 個共用任務皆完整繁體中文**，但**翻譯由多個平行 subagent 產生**並經 OpenCC 簡體
   掃描 + schema 驗證；高風險領域仍建議人工逐項覆核（見
   `reports/manual_review_required.json`）。並非每個任務都已逐字人工校對。
 - grader 雙語化以中→英正規化 wrapper 為主；對「順序敏感的英文片語」criterion 可能漏分

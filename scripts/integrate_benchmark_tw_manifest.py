@@ -45,11 +45,24 @@ NEW_IDS = [
 ]
 
 
-def category_of(task_id: str) -> str:
-    text = (TASKS_TW / f"{task_id}.md").read_text(encoding="utf-8")
+def category_of(task_id: str, task_dir: Path = TASKS_TW) -> str:
+    text = (task_dir / f"{task_id}.md").read_text(encoding="utf-8")
     fm = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.DOTALL).group(1)
     meta = yaml.safe_load(fm)
     return str(meta.get("category") or "uncategorized")
+
+
+def include_integrated(manifest: dict, task_dir: Path) -> dict:
+    """Keep integrated files when the translation converter rebuilds the manifest."""
+    categories = manifest.setdefault("categories", {})
+    existing = {tid for members in categories.values() for tid in members}
+    pending = {}
+    for tid in NEW_IDS:
+        if tid not in existing and (task_dir / f"{tid}.md").is_file():
+            pending.setdefault(category_of(tid, task_dir), []).append(tid)
+    for group, ids in sorted(pending.items()):
+        categories.setdefault(group, []).extend(ids)
+    return manifest
 
 
 def main() -> int:

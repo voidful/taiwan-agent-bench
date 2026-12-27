@@ -18,6 +18,7 @@ logging.disable(logging.CRITICAL)
 
 import yaml  # noqa: E402
 from lib_tasks import TaskLoader  # noqa: E402
+from integrate_benchmark_tw_manifest import NEW_IDS  # noqa: E402
 import benchmark as B  # noqa: E402
 from lib_passk import aggregate_passk  # noqa: E402
 
@@ -39,9 +40,15 @@ def check() -> dict:
                               "region_TW": "tasks_tw"}, out["resolve"]
 
     # 2. task loading for all three layers
-    out["counts"] = {name: len(TaskLoader(ROOT / d).load_all_tasks())
-                     for name, d in (("en", "tasks"), ("zh", "tasks_zh"), ("tw", "tasks_tw"))}
-    assert out["counts"]["tw"] == out["counts"]["en"], out["counts"]
+    layers = {}
+    for name, folder in (("en", "tasks"), ("zh", "tasks_zh"), ("tw", "tasks_tw")):
+        loaded = TaskLoader(ROOT / folder).load_all_tasks()
+        layers[name] = {task.task_id for task in loaded}
+        assert len(loaded) == len(layers[name]), f"{name}: duplicate tasks"
+    out["counts"] = {name: len(ids) for name, ids in layers.items()}
+    assert layers["en"] == layers["zh"]
+    assert layers["tw"] - layers["en"] == set(NEW_IDS)
+    assert layers["tw"] >= layers["en"]
 
     # 3. manifest coverage (tw)
     man = yaml.safe_load((ROOT / "tasks" / "manifest.yaml").read_text(encoding="utf-8"))

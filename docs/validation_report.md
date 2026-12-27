@@ -1,5 +1,8 @@
 # claw-eval-zh 驗證報告（Phase 2：全繁體中文）
 
+> 下表保留當時的 147 題快照。現行題庫有 143 道共用題，台灣版另含
+> 38 道 Markdown 專屬題。[查看現行選題方式和題數](../README.md#先用三題試算一致性)。
+
 本報告為 Phase 2 完成後的狀態快照。機器可讀版本見
 [`reports/translation_coverage.json`](../reports/translation_coverage.json)、
 [`reports/validation_zh.json`](../reports/validation_zh.json) 與

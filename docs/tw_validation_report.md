@@ -1,5 +1,8 @@
 # 台灣在地版驗證報告（tw_validation_report）
 
+> 下表保留當時的 147 題快照。現行題庫有 143 道共用題，台灣版另含
+> 38 道 Markdown 專屬題。[查看現行選題方式和題數](../README.md#先用三題試算一致性)。
+
 Phase 3 完成後狀態快照。機器可讀版本：
 [`reports/validation_tw.json`](../reports/validation_tw.json)、
 [`reports/tw_localization_coverage.json`](../reports/tw_localization_coverage.json)、

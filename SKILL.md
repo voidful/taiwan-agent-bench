@@ -19,9 +19,17 @@ metadata:
 的中文任務風格**（`tasks/<TaskID>/task.yaml` + `grader.py`）。完整出處見
 [NOTICE.md](NOTICE.md)。
 
-> **全繁體中文（zh-TW）**：文件與全部 143 個任務的 user-facing 內容皆為繁體中文。
+> **全繁體中文（zh-TW）**：台灣版有 143 道共用題和 38 道台灣專屬題。
 > `task.yaml` 以 `prompt.language: zh` + `metadata.locale: zh-TW` 標記。詳見
 > [docs/task_translation_policy.md](docs/task_translation_policy.md)。
+
+## 離線規劃
+
+用 `python scripts/benchmark.py --plan --language tw --core --trials 3`
+查看 20 題、60 次的計畫。`--plan` 不會呼叫模型或上傳。跨語系對照請用
+`--suite shared` 取代 `--core`，台灣專屬題用 `--suite tw-only`。
+台灣版預設全選 181 題。Claw-Eval 格式只涵蓋 143 道共用題。
+[三題試算](README.md#先用三題試算一致性)示範如何離線計算 pass@3 與 pass^3。
 
 ## 三層任務輸出
 
@@ -72,7 +80,7 @@ uv run scripts/validate_claw_eval_zh_tasks.py
 
 | 選項 | 說明 |
 |------|------|
-| `--language en\|zh` | 選擇任務語言；`en`→`tasks/`，`zh`→`tasks_zh/`（預設 `en`） |
+| `--language en\|zh\|tw` | 選擇任務語言；`en`→`tasks/`，`zh`→`tasks_zh/`，`tw`→`tasks_tw/`（預設 `en`） |
 | `--tasks-dir PATH` | 直接指定任務目錄，覆蓋 `--language` |
 | `--trials N` | 每個任務跑 N 次（`--runs` 的別名），用於 Pass^k |
 | `--pass-threshold F` | 單次 run 視為 pass 的分數門檻（預設 0.8） |

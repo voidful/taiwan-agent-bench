@@ -1,0 +1,17 @@
+{
+  "task_weather": [
+    {"score": 0.8, "status": "success", "timed_out": false},
+    {"score": 0.9, "status": "success", "timed_out": false},
+    {"score": 1.0, "status": "success", "timed_out": false}
+  ],
+  "task_subway_navigation": [
+    {"score": 0.95, "status": "success", "timed_out": false},
+    {"score": 0.85, "status": "success", "timed_out": false},
+    {"score": 0.99, "status": "success", "timed_out": true}
+  ],
+  "task_ux_interview_thematic_analysis": [
+    {"score": 0.4, "status": "success", "timed_out": false},
+    {"score": 0.7, "status": "success", "timed_out": false},
+    {"score": 0.9, "status": "error", "timed_out": false}
+  ]
+}
