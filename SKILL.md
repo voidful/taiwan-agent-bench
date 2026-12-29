@@ -98,6 +98,23 @@ uv run scripts/validate_claw_eval_zh_tasks.py
 - 聚合報告含 `average_score`、`pass_at_k_rate`、`pass_k_rate`、
   `per_category_average_score`、`per_category_pass_k`，並保留原有 `mean/std/min/max`。
 
+## 決策清單
+
+回報評測結果時附一份清單，列出使用者沒有指定、由你代為決定的事，讓使用者在往下做之前先核對。
+
+- 影響結果最大的決定排最前面。每項編號，備選方案標字母，並標出這次採用哪一個。
+- 除了風格和形式，也要列出你自行補上的定義、計算方式、範圍和邊界條件。
+- 使用者回「1b、3a」時，只改那幾項和受影響的內容，再說明改了什麼。
+- 不影響結果的選擇不列。沒有代為決定的事，就不附清單。
+
+例如：
+
+- `1 題目範圍：a 台灣版全部 181 題（採用）／b 只跑核心 20 題`
+- `2 通過門檻：a 0.8（採用）／b 1.0`
+- `3 每題次數：a 3 次（採用）／b 1 次`
+
+這些選項會改變分數的意思。改了任何一項，就不要和舊分數直接比較。是否上傳結果由使用者決定，不列成已採用的選項。
+
 ## 新增自訂中文任務
 
 - PinchBench-compatible：在 `tasks_zh/` 新增 markdown，並登錄到 `tasks_zh/manifest.yaml`。
