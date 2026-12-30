@@ -19,6 +19,8 @@
 
 ---
 
+[範例](examples) · [使用說明](SKILL.md) · [文件](docs) · [Python 套件設定](pyproject.toml)
+
 ## 安裝
 
 ```bash
